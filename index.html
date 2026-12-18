@@ -4359,7 +4359,7 @@ button,input,select,.utab,.zone,.room-btn,.side-link,.u-table tr{touch-action:ma
         <div class="warn-box" id="warnBox" style="display:none">
           <div class="warn-line"><label for="fWarnQty">개수</label><input id="fWarnQty" type="number" min="0" inputmode="numeric" placeholder="—"><span>개 이하로 남으면 경고</span></div>
           <div class="warn-line"><label for="fWarnPct">잔량</label><input id="fWarnPct" type="number" min="0" max="100" inputmode="numeric" placeholder="—"><span>% 이하로 남으면 경고</span></div>
-          <div class="warn-hint">입력한 칸만 기준이 됩니다. 둘 다 입력하면 하나만 해당돼도 경고가 뜨고, 둘 다 비우면 1개 이하일 때 뜹니다.<br>개수는 사용중+미개봉 합계, 잔량은 위의 "사용중 잔량(%)"과 비교합니다.</div>
+          <div class="warn-hint">입력한 칸만 기준이 됩니다. 둘 다 입력하면 하나만 해당돼도 경고가 뜨고, 둘 다 비우면 기본값인 1개 이하(여러 구역에 있으면 모두 합쳐서)일 때 뜹니다.<br>개수는 사용중+미개봉 합계, 잔량은 위의 "사용중 잔량(%)"과 비교합니다.</div>
         </div>
         <div class="form-actions">
           <button class="btn-danger" id="btnDelete" style="display:none;margin-right:auto" onclick="deleteItem()">삭제</button>
@@ -4572,14 +4572,6 @@ function uid(){return 'u'+(++_uid);}
 // Base name: strip parenthetical suffixes e.g. "(clean bench)" → for grouping
 function baseName(name){return name.replace(/\s*\([^)]*\)/g,'').trim().toLowerCase();}
 
-// Sum qty across ALL zones in current room for a given baseName
-function groupQty(roomId,bname){
-  const rd=data[roomId]; if(!rd) return 999;
-  return Object.values(rd.items||{}).flat()
-    .filter(it=>baseName(it.name)===bname)
-    .reduce((s,it)=>s+itemTotal(it),0);
-}
-
 // Total count (unopened + in-use) for a single item record
 function itemTotal(it){
   if(it.unopened!==undefined||it.inUse!==undefined) return (it.unopened||0)+(it.inUse||0);
@@ -4594,12 +4586,28 @@ function warnByRule(it){
   if(q!=null&&total<=q) return true;
   return p!=null&&(total===0||(it.pct!=null&&it.pct<=p));   // 다 쓴 물품은 잔량 0%로 본다
 }
+// 재고 경고는 모든 물품이 기본으로 켜져 있고, 직접 끈 물품만 warnOff로 기억한다
+function warnOn(it){ return !it.warnOff; }
+// 같은 물품이 연구실 전체에 몇 개 있는지 (기본 기준용). 이름이 같아도 회사가 다르면 따로 센다
+const _prodMemo=new Map();
+function prodKey(it){
+  const k=it.name+'||'+(it.catno||'');
+  if(!_prodMemo.has(k)) _prodMemo.set(k,{n:xlName(it.name),c:xlCat(it.catno),b:xlBrand(it.catno,it.name)});
+  return _prodMemo.get(k);
+}
+function labTotal(it){
+  if(String(it.id).startsWith('sero_')) return itemTotal(it);
+  const a=prodKey(it); let sum=0;
+  Object.values(data).forEach(rd=>Object.values(rd?.items||{}).forEach(arr=>arr.forEach(x=>{
+    if(String(x.id).startsWith('sero_')) return;
+    const b=prodKey(x);
+    if((!a.b||!b.b||a.b===b.b)&&(a.n===b.n||(a.c&&a.c===b.c))) sum+=itemTotal(x);
+  })));
+  return sum;
+}
 function isWarnItem(it){
-  if(!it.warn) return false;
-  const rule=warnByRule(it);
-  if(rule!==null) return rule&&alertEnabled;
-  const total=groupQty(currentRoom,baseName(it.name));
-  return total<=1&&alertEnabled;
+  if(!alertEnabled||!warnOn(it)) return false;
+  return warnByRule(it)??labTotal(it)<=1;
 }
 
 // Format the combined "사용중/미개봉" quantity string for the new item schema
@@ -4918,7 +4926,7 @@ function openEditItem(zid,iid){
   document.getElementById('fInUse').value=item.inUse!=null?item.inUse:0;
   document.getElementById('fPct').value=item.pct!=null?item.pct:'';
   document.getElementById('fUnit').value=item.unit||'개';
-  document.getElementById('fWarn').checked=!!item.warn;
+  document.getElementById('fWarn').checked=warnOn(item);
   document.getElementById('fWarnQty').value=item.warnQty!=null?item.warnQty:'';
   document.getElementById('fWarnPct').value=item.warnPct!=null?item.warnPct:'';
   toggleWarnBox();
@@ -4977,7 +4985,7 @@ function clearAddForm(){
   document.getElementById('fInUse').value=0;
   document.getElementById('fPct').value='';
   document.getElementById('fUnit').value='개';
-  document.getElementById('fWarn').checked=false;
+  document.getElementById('fWarn').checked=true;
   document.getElementById('fWarnQty').value='';
   document.getElementById('fWarnPct').value='';
   toggleWarnBox();
@@ -5003,6 +5011,7 @@ function saveItem(){
     pct:pctRaw!==''?parseInt(pctRaw):null,
     unit:unit||'개',
     warn:document.getElementById('fWarn').checked,
+    warnOff:!document.getElementById('fWarn').checked,
     warnQty:readLimit('fWarnQty',99999),
     warnPct:readLimit('fWarnPct',100),
   };
@@ -5030,8 +5039,7 @@ function saveItem(){
         twin.unopened=(twin.unopened||0)+saved.unopened;
         twin.inUse=(twin.inUse||0)+saved.inUse;
         if(twin.pct==null) twin.pct=saved.pct;
-        if(!twin.warn&&saved.warn){ twin.warnQty=saved.warnQty; twin.warnPct=saved.warnPct; }
-        twin.warn=!!(twin.warn||saved.warn);
+        if(!warnOn(twin)&&warnOn(saved)){ twin.warnQty=saved.warnQty; twin.warnPct=saved.warnPct; twin.warnOff=false; twin.warn=true; }
         if((saved.lastReceivedDate||'')>(twin.lastReceivedDate||'')){ twin.lastReceivedDate=saved.lastReceivedDate; twin.lastReceivedRecipient=saved.lastReceivedRecipient||''; }
       } else dst.push(saved);
       saveData(); renderZones(); renderPanel(); closeModal();
@@ -5370,10 +5378,8 @@ function renderUnified(){
             totInUse+=(item.inUse||0);
             if(item.pct!=null) pctList.push(item.pct);
           });
-          const isWarn=matches.some(m=>{
-            const item=m.item; const total=(item.unopened||0)+(item.inUse||0);
-            return item.warn&&alertEnabled&&(warnByRule(item)??total<=1);
-          });
+          // 기준을 정한 물품은 그 기준으로, 나머지는 이 줄에 보이는 합계로 판단한다
+          const isWarn=matches.some(m=>warnByRule(m.item)!==null?isWarnItem(m.item):alertEnabled&&warnOn(m.item)&&totInUse+totUnopened<=1);
           const cls=isWarn?'u-status-alert':(totInUse>0&&totUnopened===0?'u-status-warn':'u-status-ok');
           const pctStr=pctList.length?` (${pctList.join('%, ')}%)`:'';
           statusHtml=`<span class="${cls}">${totInUse}${pctStr} / ${totUnopened}</span>`;
