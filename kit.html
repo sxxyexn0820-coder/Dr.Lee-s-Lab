@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+// 아이폰·아이패드: 작은 입력칸을 누를 때 화면이 저절로 확대되는 것을 막는다 (두 손가락 확대는 그대로 됨)
+if(/iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+  document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+</script>
 <title>연구실 Kit 관리</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -117,6 +122,14 @@ td.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:#
 .add-person input{flex:1;border:1px solid #ddd;border-radius:5px;padding:7px 9px;font-size:13px;outline:none}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:9px 20px;border-radius:20px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:2000;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
+html{-webkit-text-size-adjust:100%}
+html,body{overscroll-behavior:none}
+button,input,select,.tab{touch-action:manipulation}
+.table-wrap,.modal{overscroll-behavior:contain}
+@media (max-width:1194px){
+  table{min-width:700px;font-size:12px} th,td{padding:7px 5px}
+  td{overflow-wrap:anywhere} .qty button{width:28px;height:28px} .icon-btn{font-size:16px;padding:4px}
+}
 @media (max-width:640px){
   .search-wrap{margin-left:0;width:100%;padding-bottom:8px}
   #searchInput{width:100%}

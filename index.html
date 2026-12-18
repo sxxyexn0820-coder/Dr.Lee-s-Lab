@@ -16,6 +16,11 @@ window.__FB_CFG__ = {
 };
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+// 아이폰·아이패드: 작은 입력칸을 누를 때 화면이 저절로 확대되는 것을 막는다 (두 손가락 확대는 그대로 됨)
+if(/iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))
+  document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+</script>
 <title>연구실 재고 관리 시스템</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -219,6 +224,54 @@ input[type=checkbox].ord-done:disabled{cursor:not-allowed}
 ::-webkit-scrollbar{width:5px;height:5px}
 ::-webkit-scrollbar-track{background:#f5f5f5}
 ::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+
+/* ── 화면 고정 (아이패드 Safari에서 페이지 전체가 밀리는 것 방지) ── */
+html{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;overscroll-behavior:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#unifiedBody,.canvas-area,.inv-panel-body,.sidebar,.modal-body,.search-results,.recip-drop,#masterDeleteList,.fb-modal{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+button,input,select,.utab,.zone,.room-btn,.side-link,.u-table tr{touch-action:manipulation}
+.draw-overlay.active,.zone.move-mode{touch-action:none}
+.zone,.utab,.room-btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.header h1,.toggle-label{white-space:nowrap}
+.header button,.toggle-switch{flex-shrink:0}
+@media (hover:none){ .zone:not(.selected):hover .zone-controls{display:none} .zone.selected .zone-controls{display:flex}
+  .zone-ctrl-btn{width:26px;height:26px;font-size:13px} .zone-controls{top:-14px;gap:5px} }
+
+/* ── 태블릿: 표를 화면 폭에 맞춰 좌우로 밀리지 않게 ── */
+@media (max-width:1194px){
+  .sidebar{width:150px}
+  .header{gap:8px;padding:0 12px}
+  .alert-toggle{margin-left:4px}
+  #searchInput{width:150px}
+  .inv-panel{width:320px}
+  #unifiedBody{padding:10px!important}
+  .u-table{min-width:700px}
+  .u-table th{white-space:normal;line-height:1.25;vertical-align:bottom;padding:3px 4px}
+  .u-table td{padding:4px}
+  .u-table td:nth-child(1),.u-table td:nth-child(2){white-space:normal!important;overflow-wrap:anywhere;line-height:1.3}
+  .u-table td:nth-child(3),.u-table td:nth-child(10){white-space:normal!important}
+  .u-table th:nth-child(1){width:17%!important} .u-table th:nth-child(2){width:13%!important}
+  .u-table th:nth-child(3){width:10%!important} .u-table th:nth-child(4){width:9%!important}
+  .u-table th:nth-child(5){width:12%!important} .u-table th:nth-child(6){width:5%!important}
+  .u-table th:nth-child(7){width:9%!important}  .u-table th:nth-child(8){width:11%!important}
+  .u-table th:nth-child(9){width:5%!important}  .u-table th:nth-child(10){width:9%!important}
+  .u-table .ord-input{max-width:100%;min-width:0} .u-table .ord-date{width:100%;font-size:11px;padding:3px 2px}
+  .ord-qty{width:40px} .ord-unit{width:34px;padding:3px 2px}
+}
+/* ── 세로 화면: 공간 선택을 위쪽 가로 줄로, 방 재고는 도면 아래로 ── */
+@media (max-width:1023px){
+  .layout{flex-direction:column}
+  .sidebar{width:100%;display:flex;align-items:center;gap:2px;padding:4px 8px;border-right:none;border-bottom:1px solid #e0e0e0;overflow-x:auto;overflow-y:hidden}
+  .sidebar-title,.sidebar-divider{display:none}
+  .room-btn,.side-link{width:auto;flex-shrink:0;white-space:nowrap;padding:8px 10px;border-left:none;border-bottom:3px solid transparent}
+  .room-btn.active{border-bottom-color:#1a3a6b}
+  .header h1{font-size:14px} .header .search-wrap{margin-left:4px!important}
+  #searchInput{width:120px} .sync-badge{padding:4px 6px}
+  #roomView{flex-direction:column} .canvas-area{flex:0 0 auto;max-height:55%}
+  .inv-panel{width:100%;flex:1;min-height:0;border-left:none;border-top:1px solid #e0e0e0}
+}
+@media (max-width:743px){ .header{overflow-x:auto} .toggle-label{display:none} }
 </style>
 </head>
 <body>
@@ -260,7 +313,7 @@ input[type=checkbox].ord-done:disabled{cursor:not-allowed}
   <div class="main">
     <div class="toolbar" id="toolbar" style="display: none;">
       <button class="draw-btn" id="drawBtn">✏️ 구역 그리기</button>
-      <span class="help-text" id="helpText">구역 그리기를 켜고 도면 위에 드래그하여 구역을 추가하세요. 더블클릭으로 구역 이동 | 마우스 올려 ✕(삭제) ✎(이름 변경)</span>
+      <span class="help-text" id="helpText">구역 그리기를 켜고 도면 위에 드래그하여 구역을 추가하세요. 더블클릭(두 번 탭)으로 구역 이동 | 마우스 올리거나 탭하면 ✕(삭제) ✎(이름 변경)</span>
     </div>
     <div class="content-row" id="roomView" style="display: none;">
       <div class="canvas-area" id="canvasArea">
@@ -4290,6 +4343,12 @@ input[type=checkbox].ord-done:disabled{cursor:not-allowed}
             <input id="fUnit" placeholder="개" maxlength="10" style="width:70px">
           </div>
         </div>
+        <div class="form-row" id="moveRow" style="display:none">
+          <div class="form-group" style="flex:1">
+            <label for="fZone">📍 위치 (다른 구역을 고르고 저장하면 이동합니다)</label>
+            <select id="fZone" style="width:100%;border:1px solid #ddd;border-radius:5px;padding:7px 9px;font-size:13px;background:#fff;font-family:inherit"></select>
+          </div>
+        </div>
         <label class="warn-toggle"><input type="checkbox" id="fWarn"> 재고 경고 표시</label>
         <div class="form-actions">
           <button class="btn-danger" id="btnDelete" style="display:none;margin-right:auto" onclick="deleteItem()">삭제</button>
@@ -4533,7 +4592,7 @@ function formatQtyCombined(it){
 // ══════════════════════════════════════════════
 //  STATE
 // ══════════════════════════════════════════════
-let currentRoom='r3218';
+let currentRoom='unified';
 let selectedZone=null;
 let alertEnabled=true;
 // draw mode
@@ -4622,7 +4681,7 @@ function makeZoneEl(z){
   // Double click: toggle move mode
   div.addEventListener('dblclick',e=>{
     e.stopPropagation();
-    if(drawMode) return;
+    if(drawMode||_touch) return;   // 터치는 아래 '두 번 탭'에서 처리
     if(moveMode&&moveZoneId===z.id){stopMoveMode();}
     else{startMoveMode(z.id,e);}
   });
@@ -4633,7 +4692,8 @@ function makeZoneEl(z){
 function selectZone(zid){
   selectedZone=zid; renderZones(); renderPanel();
   const t=document.querySelector(`.panel-zone-title[data-zid="${zid}"]`);
-  if(t) t.scrollIntoView({block:'nearest'});
+  if(t){ const p=document.getElementById('panelBody'), a=t.getBoundingClientRect(), b=p.getBoundingClientRect();
+    if(a.top<b.top||a.bottom>b.bottom) p.scrollTop+=a.top-b.top; }   // 목록만 스크롤하고 페이지는 움직이지 않게
 }
 
 function deleteZone(zid){
@@ -4715,8 +4775,8 @@ drawBtn.addEventListener('click',()=>{
   overlay.classList.toggle('active',drawMode);
   if(drawMode) stopMoveMode();
 });
-overlay.addEventListener('mousedown',e=>{
-  if(!drawMode) return;
+overlay.addEventListener('pointerdown',e=>{
+  if(!drawMode||!e.isPrimary) return;
   const rect=document.getElementById('container').getBoundingClientRect();
   dragStart={x:e.clientX-rect.left,y:e.clientY-rect.top};
   if(tempRect) tempRect.remove();
@@ -4728,7 +4788,8 @@ overlay.addEventListener('mousedown',e=>{
 // ══════════════════════════════════════════════
 //  GLOBAL MOUSE HANDLERS
 // ══════════════════════════════════════════════
-document.addEventListener('mousemove',e=>{
+document.addEventListener('pointermove',e=>{
+  if(!e.isPrimary) return;
   // Draw drag
   if(dragStart&&tempRect){
     const rect=document.getElementById('container').getBoundingClientRect();
@@ -4752,7 +4813,8 @@ document.addEventListener('mousemove',e=>{
     if(el){el.style.left=z.x+'%'; el.style.top=z.y+'%';}
   }
 });
-document.addEventListener('mouseup',e=>{
+document.addEventListener('pointercancel',()=>{ if(dragStart){ dragStart=null; if(tempRect){tempRect.remove();tempRect=null;} } });
+document.addEventListener('pointerup',e=>{
   if(dragStart){
     const rect=document.getElementById('container').getBoundingClientRect();
     const cx=e.clientX-rect.left,cy=e.clientY-rect.top;
@@ -4817,6 +4879,7 @@ function openAddModal(zid){
   clearAddForm(); setModalTab('add');
   document.getElementById('editItemId').value='';
   document.getElementById('btnDelete').style.display='none';
+  document.getElementById('moveRow').style.display='none';
   document.getElementById('modal').classList.add('show');
 }
 function openEditItem(zid,iid){
@@ -4835,7 +4898,26 @@ function openEditItem(zid,iid){
   document.getElementById('fPct').value=item.pct!=null?item.pct:'';
   document.getElementById('fUnit').value=item.unit||'개';
   document.getElementById('fWarn').checked=!!item.warn;
+  fillZoneSelect(item,currentRoom,zid);
+  document.getElementById('moveRow').style.display='';
   document.getElementById('modal').classList.add('show');
+}
+// 물품 편집 창의 위치 선택: 모든 방의 구역
+function fillZoneSelect(item,rid,zid){
+  const onlyRoom=String(item.id).startsWith('sero_')?SERO_ROOM:null;   // 전체 수량만 적는 피펫은 사무실 안에서만 이동
+  document.getElementById('fZone').innerHTML=Object.keys(ROOM_NAMES).map(r=>{
+    if(onlyRoom&&r!==onlyRoom) return '';
+    if(r==='unplaced'&&rid!=='unplaced') return '';                      // '위치 미지정'으로는 옮기지 않음
+    const zs=data[r]?.zones||[];
+    return zs.length?`<optgroup label="${escAttr(ROOM_NAMES[r])}">`+zs.map(z=>
+      `<option value="${escAttr(r+'|'+z.id)}"${r===rid&&z.id===zid?' selected':''}>${escAttr(ROOM_NAMES[r]+' › '+z.label)}</option>`).join('')+'</optgroup>':'';
+  }).join('');
+}
+function findItemPlace(iid){
+  for(const r of Object.keys(data)) for(const z of data[r]?.zones||[]){
+    if(((data[r].items||{})[z.id]||[]).some(i=>i.id===iid)) return {rid:r,zid:z.id};
+  }
+  return null;
 }
 function renderItemList(zid){
   const items=data[currentRoom].items[zid]||[];
@@ -4887,11 +4969,39 @@ function saveItem(){
     unit:unit||'개',
     warn:document.getElementById('fWarn').checked,
   };
-  const rd=data[currentRoom];
-  if(!rd.items[modalZoneId]) rd.items[modalZoneId]=[];
-  const idx=rd.items[modalZoneId].findIndex(i=>i.id===item.id);
-  if(idx>=0) rd.items[modalZoneId][idx]=item;
-  else rd.items[modalZoneId].push(item);
+  const editing=document.getElementById('editItemId').value;
+  if(!editing){
+    const rd=data[currentRoom];
+    if(!rd.items[modalZoneId]) rd.items[modalZoneId]=[];
+    rd.items[modalZoneId].push(item);
+  } else {
+    const from=findItemPlace(item.id);      // 편집하는 사이 다른 사람이 옮기거나 지웠을 수 있다
+    if(!from){ showToast('다른 사람이 이미 삭제한 물품입니다'); closeModal(); renderZones(); renderPanel(); return; }
+    const src=data[from.rid].items[from.zid], idx=src.findIndex(i=>i.id===item.id);
+    const saved=Object.assign({},src[idx],item);   // 이전 수령 기록 등 이 창에 없는 정보는 유지
+    const [toR,toZ]=document.getElementById('fZone').value.split('|');
+    const picked=toR!==currentRoom||toZ!==modalZoneId;
+    if(picked&&(toR!==from.rid||toZ!==from.zid)){
+      const zone=(data[toR]?.zones||[]).find(z=>z.id===toZ);
+      if(!zone){ showToast('옮길 구역이 삭제되었습니다. 다시 선택해주세요'); fillZoneSelect(saved,from.rid,from.zid); return; }
+      if(!data[toR].items) data[toR].items={};
+      const dst=data[toR].items[toZ]=data[toR].items[toZ]||[];
+      src.splice(idx,1);
+      // 옮긴 구역에 이름·Cat No.·단위가 똑같은 물품이 있으면 수량을 합친다
+      const twin=dst.find(i=>i.name===saved.name&&(i.catno||'')===saved.catno&&(i.unit||'개')===saved.unit);
+      if(twin){
+        twin.unopened=(twin.unopened||0)+saved.unopened;
+        twin.inUse=(twin.inUse||0)+saved.inUse;
+        if(twin.pct==null) twin.pct=saved.pct;
+        twin.warn=!!(twin.warn||saved.warn);
+        if((saved.lastReceivedDate||'')>(twin.lastReceivedDate||'')){ twin.lastReceivedDate=saved.lastReceivedDate; twin.lastReceivedRecipient=saved.lastReceivedRecipient||''; }
+      } else dst.push(saved);
+      saveData(); renderZones(); renderPanel(); closeModal();
+      showToast(`📍 ${ROOM_NAMES[toR]} › ${zone.label}(으)로 이동했습니다${twin?' (같은 물품과 수량을 합쳤어요)':''}`);
+      return;
+    }
+    src[idx]=saved;
+  }
   saveData(); renderZones(); renderPanel();
   renderItemList(modalZoneId); setModalTab('list');
   showToast('저장되었습니다');
@@ -4950,6 +5060,32 @@ document.getElementById('alertToggle').addEventListener('change',function(){
 // ══════════════════════════════════════════════
 //  TOAST
 // ══════════════════════════════════════════════
+// ── 터치 지원 ──
+let _touch=false, _tapKey=null, _tapAt=0, _movedInTouch=false;
+document.addEventListener('pointerdown',e=>{
+  _touch=e.pointerType!=='mouse'; _movedInTouch=false;
+  // 이동 모드: 손가락이 닿은 지점을 기준으로 끈다
+  if(_touch&&moveMode&&e.target.closest?.('.zone')?.dataset.zid===moveZoneId){
+    const z=data[currentRoom].zones.find(z=>z.id===moveZoneId), c=document.getElementById('container').getBoundingClientRect();
+    if(z) moveOffset={x:e.clientX-c.left-c.width*z.x/100,y:e.clientY-c.top-c.height*z.y/100};
+  }
+},true);
+document.addEventListener('pointermove',e=>{ if(_touch&&moveMode&&e.target.closest?.('.zone')) _movedInTouch=true; },true);
+// 끌고 난 뒤의 클릭은 '이동 종료'로 보지 않는다
+document.addEventListener('click',e=>{ if(_touch&&moveMode&&_movedInTouch){ e.stopPropagation(); _movedInTouch=false; } },true);
+// 구역 두 번 탭 = 더블클릭
+document.addEventListener('click',e=>{
+  const z=_touch&&e.target.closest?.('.zone'); if(!z||moveMode||drawMode||e.target.closest('.zone-controls')) return;
+  const now=Date.now();
+  if(_tapKey===z.dataset.zid&&now-_tapAt<400){ _tapKey=null; _tapAt=now; startMoveMode(z.dataset.zid,e); }
+  else { _tapKey=z.dataset.zid; _tapAt=now; }
+});
+// 키보드가 닫힌 뒤 밀려 올라간 화면을 제자리로
+document.addEventListener('focusout',()=>setTimeout(()=>{
+  const a=document.activeElement;
+  if(!a||!/INPUT|TEXTAREA|SELECT/.test(a.tagName)) window.scrollTo(0,0);
+},100));
+
 let _tt=null;
 function showToast(msg){
   const t=document.getElementById('toast');
@@ -5672,7 +5808,7 @@ function refreshCurrentView(){
 // ══════════════════════════════════════════════
 //  INIT
 // ══════════════════════════════════════════════
-renderRoom();
+// 첫 화면(통합 재고)은 모든 데이터가 준비된 뒤 맨 아래에서 그린다
 
 // ══════════════════════════════════════════════
 //  FIREBASE REALTIME SYNC
