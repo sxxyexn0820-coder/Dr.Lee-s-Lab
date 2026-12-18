@@ -114,6 +114,12 @@ input:checked+.toggle-slider:before{transform:translateX(15px)}
 .type-btn.active{background:#1a3a6b;color:#fff;border-color:#1a3a6b}
 .warn-toggle{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
 .warn-toggle input{width:14px;height:14px;cursor:pointer}
+.warn-box{margin-top:8px;padding:10px 12px;background:#fff8f7;border:1px solid #f5cfca;border-radius:6px}
+.warn-line{display:flex;align-items:center;gap:8px;font-size:12px;color:#444;margin-bottom:6px}
+.warn-line label{width:28px;font-weight:700;color:#c0392b}
+.warn-line input{width:70px;border:1px solid #ddd;border-radius:5px;padding:6px 8px;font-size:13px;text-align:center;outline:none}
+.warn-line input:focus{border-color:#1a3a6b}
+.warn-hint{font-size:11px;color:#888;line-height:1.5}
 .form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:10px;border-top:1px solid #eee}
 .btn-primary{background:#1a3a6b;color:#fff;border:none;border-radius:5px;padding:7px 18px;font-size:13px;cursor:pointer;font-weight:600}
 .btn-primary:hover{background:#243e77}
@@ -4349,7 +4355,12 @@ button,input,select,.utab,.zone,.room-btn,.side-link,.u-table tr{touch-action:ma
             <select id="fZone" style="width:100%;border:1px solid #ddd;border-radius:5px;padding:7px 9px;font-size:13px;background:#fff;font-family:inherit"></select>
           </div>
         </div>
-        <label class="warn-toggle"><input type="checkbox" id="fWarn"> 재고 경고 표시</label>
+        <label class="warn-toggle"><input type="checkbox" id="fWarn" onchange="toggleWarnBox()"> 재고 경고 표시</label>
+        <div class="warn-box" id="warnBox" style="display:none">
+          <div class="warn-line"><label for="fWarnQty">개수</label><input id="fWarnQty" type="number" min="0" inputmode="numeric" placeholder="—"><span>개 이하로 남으면 경고</span></div>
+          <div class="warn-line"><label for="fWarnPct">잔량</label><input id="fWarnPct" type="number" min="0" max="100" inputmode="numeric" placeholder="—"><span>% 이하로 남으면 경고</span></div>
+          <div class="warn-hint">입력한 칸만 기준이 됩니다. 둘 다 입력하면 하나만 해당돼도 경고가 뜨고, 둘 다 비우면 1개 이하일 때 뜹니다.<br>개수는 사용중+미개봉 합계, 잔량은 위의 "사용중 잔량(%)"과 비교합니다.</div>
+        </div>
         <div class="form-actions">
           <button class="btn-danger" id="btnDelete" style="display:none;margin-right:auto" onclick="deleteItem()">삭제</button>
           <button class="btn-cancel" onclick="closeModal()">취소</button>
@@ -4575,8 +4586,18 @@ function itemTotal(it){
   return it.qty||0; // legacy fallback
 }
 
+// 물품마다 정한 경고 기준(개수·잔량). 기준이 없으면 null → 기존처럼 1개 이하
+function warnByRule(it){
+  const q=it.warnQty, p=it.warnPct;
+  if(q==null&&p==null) return null;
+  const total=itemTotal(it);
+  if(q!=null&&total<=q) return true;
+  return p!=null&&(total===0||(it.pct!=null&&it.pct<=p));   // 다 쓴 물품은 잔량 0%로 본다
+}
 function isWarnItem(it){
   if(!it.warn) return false;
+  const rule=warnByRule(it);
+  if(rule!==null) return rule&&alertEnabled;
   const total=groupQty(currentRoom,baseName(it.name));
   return total<=1&&alertEnabled;
 }
@@ -4898,6 +4919,9 @@ function openEditItem(zid,iid){
   document.getElementById('fPct').value=item.pct!=null?item.pct:'';
   document.getElementById('fUnit').value=item.unit||'개';
   document.getElementById('fWarn').checked=!!item.warn;
+  document.getElementById('fWarnQty').value=item.warnQty!=null?item.warnQty:'';
+  document.getElementById('fWarnPct').value=item.warnPct!=null?item.warnPct:'';
+  toggleWarnBox();
   fillZoneSelect(item,currentRoom,zid);
   document.getElementById('moveRow').style.display='';
   document.getElementById('modal').classList.add('show');
@@ -4954,6 +4978,17 @@ function clearAddForm(){
   document.getElementById('fPct').value='';
   document.getElementById('fUnit').value='개';
   document.getElementById('fWarn').checked=false;
+  document.getElementById('fWarnQty').value='';
+  document.getElementById('fWarnPct').value='';
+  toggleWarnBox();
+}
+function toggleWarnBox(){
+  document.getElementById('warnBox').style.display=document.getElementById('fWarn').checked?'':'none';
+}
+// 빈 칸이면 null, 아니면 0~max 범위의 정수
+function readLimit(id,max){
+  const v=parseInt(document.getElementById(id).value,10);
+  return isNaN(v)?null:Math.min(max,Math.max(0,v));
 }
 function saveItem(){
   const name=document.getElementById('fName').value.trim();
@@ -4968,6 +5003,8 @@ function saveItem(){
     pct:pctRaw!==''?parseInt(pctRaw):null,
     unit:unit||'개',
     warn:document.getElementById('fWarn').checked,
+    warnQty:readLimit('fWarnQty',99999),
+    warnPct:readLimit('fWarnPct',100),
   };
   const editing=document.getElementById('editItemId').value;
   if(!editing){
@@ -4993,6 +5030,7 @@ function saveItem(){
         twin.unopened=(twin.unopened||0)+saved.unopened;
         twin.inUse=(twin.inUse||0)+saved.inUse;
         if(twin.pct==null) twin.pct=saved.pct;
+        if(!twin.warn&&saved.warn){ twin.warnQty=saved.warnQty; twin.warnPct=saved.warnPct; }
         twin.warn=!!(twin.warn||saved.warn);
         if((saved.lastReceivedDate||'')>(twin.lastReceivedDate||'')){ twin.lastReceivedDate=saved.lastReceivedDate; twin.lastReceivedRecipient=saved.lastReceivedRecipient||''; }
       } else dst.push(saved);
@@ -5054,7 +5092,7 @@ function jumpTo(rid,zid){
 //  ALERT TOGGLE
 // ══════════════════════════════════════════════
 document.getElementById('alertToggle').addEventListener('change',function(){
-  alertEnabled=this.checked; renderZones(); renderPanel();
+  alertEnabled=this.checked; refreshCurrentView();
 });
 
 // ══════════════════════════════════════════════
@@ -5334,7 +5372,7 @@ function renderUnified(){
           });
           const isWarn=matches.some(m=>{
             const item=m.item; const total=(item.unopened||0)+(item.inUse||0);
-            return item.warn&&alertEnabled&&total<=1;
+            return item.warn&&alertEnabled&&(warnByRule(item)??total<=1);
           });
           const cls=isWarn?'u-status-alert':(totInUse>0&&totUnopened===0?'u-status-warn':'u-status-ok');
           const pctStr=pctList.length?` (${pctList.join('%, ')}%)`:'';
@@ -5343,7 +5381,7 @@ function renderUnified(){
         const sero = seroSize(it.name, it.catno);
         if(sero){
           locationHtml = `<span class="u-room-tag">${ROOM_NAMES[SERO_ROOM]}</span>`;
-          statusHtml = `<input type="number" min="0" placeholder="전체 수량" title="전체 수량" class="ord-input" style="width:76px;text-align:center"
+          statusHtml = `<input type="number" min="0" placeholder="전체 수량" title="전체 수량" class="ord-input" style="width:76px;text-align:center${matches.length&&isWarnItem(matches[0].item)?';border-color:#e74c3c;color:#e74c3c;font-weight:700':''}"
             value="${matches.length?itemTotal(matches[0].item):''}" onchange="setSeroTotal(this,'${sero}')">`;
         }
         // Add thick top border when the item name changes (new size / new product)
